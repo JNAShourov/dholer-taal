@@ -1,0 +1,908 @@
+<!doctype html>
+<html lang="bn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>ঢোলের তাল — রিদম গেম</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Baloo+Da+2:wght@600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        font-family: "Hind Siliguri", system-ui, sans-serif;
+        background: #1a0b12;
+        color: #fff7ea;
+        overflow: hidden;
+        touch-action: manipulation;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      button { font-family: inherit; cursor: pointer; min-height: 44px; }
+
+      #stage {
+        position: fixed; inset: 0;
+        display: flex; flex-direction: column;
+        background:
+          radial-gradient(ellipse 90% 55% at 50% -5%, rgba(255,176,66,.28), transparent 60%),
+          radial-gradient(ellipse 60% 40% at 8% 30%, rgba(214,40,57,.20), transparent 70%),
+          radial-gradient(ellipse 60% 40% at 92% 30%, rgba(38,150,90,.16), transparent 70%),
+          linear-gradient(180deg, #2b0f1c 0%, #40152a 46%, #571d33 78%, #3a1220 100%);
+      }
+
+      /* ---------- string lights ---------- */
+      .lights { position: absolute; left: 0; right: 0; top: 44px; height: 54px; pointer-events: none; z-index: 1; }
+      .lights svg { width: 100%; height: 100%; display: block; }
+      .bulb { animation: twinkle 1.6s ease-in-out infinite alternate; }
+      .bulb:nth-child(2n) { animation-delay: .5s; } .bulb:nth-child(3n) { animation-delay: 1s; }
+      @keyframes twinkle { from { opacity: .45; } to { opacity: 1; } }
+
+      /* ---------- top bar ---------- */
+      #topbar {
+        position: relative; z-index: 30;
+        display: flex; align-items: center; gap: 8px; flex-wrap: nowrap;
+        padding: 6px 10px;
+        background: rgba(16,4,10,.82);
+        border-bottom: 2px solid rgba(255,190,80,.45);
+        font-weight: 600;
+      }
+      .tb-item { display: flex; align-items: center; gap: 5px; white-space: nowrap; font-size: clamp(13px, 3.4vw, 17px); }
+      .tb-item .lbl { color: #ffce7a; font-size: .78em; font-weight: 500; }
+      #scoreVal, #comboVal, #accVal { font-family: "Baloo Da 2", "Hind Siliguri", sans-serif; font-weight: 800; min-width: 2ch; }
+      #comboVal.hot { color: #ffd23e; text-shadow: 0 0 12px rgba(255,210,62,.8); }
+      #roundVal { background: #8f1d3a; border: 1px solid #ff9d5c; border-radius: 999px; padding: 2px 10px; font-size: clamp(12px,3vw,15px); white-space: nowrap; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+      @media (max-width: 620px) {
+        #topbar { gap: 5px; padding: 5px 6px; }
+        .tb-item { font-size: 13px; gap: 3px; }
+        .tb-item .lbl { display: none; }
+        #roundVal .rname { display: none; }
+        #roundVal { padding: 2px 7px; font-size: 12px; }
+        #crowdWrap .lbl { display: none; }
+        #crowdWrap { min-width: 44px; }
+        .icon-btn { width: 40px; height: 40px; min-height: 40px; font-size: 18px; border-radius: 10px; }
+      }
+      #crowdWrap { flex: 1; min-width: 60px; display: flex; align-items: center; gap: 6px; }
+      #crowdWrap .lbl { color: #ffce7a; font-size: clamp(11px,2.8vw,13px); white-space: nowrap; }
+      #crowdBar { flex: 1; height: 14px; border-radius: 999px; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.35); overflow: hidden; }
+      #crowdFill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, #ff9d5c, #ffd23e); transition: width .18s ease; }
+      #crowdFill.full { background: linear-gradient(90deg, #ffd23e, #7CFC00); }
+      .icon-btn {
+        flex: 0 0 auto; width: 44px; height: 44px; min-height: 44px;
+        border-radius: 12px; border: 1px solid rgba(255,255,255,.35);
+        background: rgba(255,255,255,.10); color: #fff; font-size: 20px; line-height: 1;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .icon-btn:active { background: rgba(255,255,255,.25); }
+
+      /* ---------- play field ---------- */
+      #field { position: relative; flex: 1; overflow: hidden; z-index: 2; }
+
+      /* side characters */
+      .side-char { position: absolute; bottom: 200px; width: 92px; text-align: center; z-index: 3; pointer-events: none; }
+      .side-char .cap { font-size: 11px; color: #ffe1ae; background: rgba(0,0,0,.45); border-radius: 8px; padding: 1px 5px; display: inline-block; margin-top: 2px; }
+      #harmoniumChar { left: 2px; }
+      #fatherChar { right: 2px; }
+      .zzz { position: absolute; top: -8px; right: 6px; font-weight: 800; color: #bcd8ff; animation: zfloat 2.2s ease-in-out infinite; font-size: 15px; }
+      @keyframes zfloat { 0% { transform: translateY(4px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-16px); opacity: 0; } }
+      .nod { animation: nod 3.4s ease-in-out infinite; transform-origin: 50% 85%; }
+      @keyframes nod { 0%,55%,100% { transform: rotate(0deg); } 70% { transform: rotate(9deg); } 85% { transform: rotate(4deg); } }
+      .count-hand { animation: counthand 1.1s ease-in-out infinite alternate; transform-origin: 20% 20%; }
+      @keyframes counthand { from { transform: rotate(0deg); } to { transform: rotate(-14deg); } }
+
+      /* dancing uncle */
+      #uncle {
+        position: absolute; left: 50%; bottom: 208px; transform: translateX(-50%);
+        width: 110px; text-align: center; z-index: 3; pointer-events: none;
+        opacity: .92; transition: opacity .3s;
+      }
+      #uncle .cap { font-size: 11px; color: #ffe1ae; background: rgba(0,0,0,.45); border-radius: 8px; padding: 1px 5px; }
+      #uncle .body { animation: idleSway 2.4s ease-in-out infinite; transform-origin: 50% 90%; }
+      @keyframes idleSway { 0%,100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
+      #uncle.wild .body { animation: wildDance .28s ease-in-out infinite alternate; }
+      @keyframes wildDance {
+        from { transform: rotate(-13deg) translateY(0) scale(1.06); }
+        to   { transform: rotate(13deg) translateY(-13px) scale(1.06); }
+      }
+      #uncle.wild .cap { background: #b8860b; color: #fff; font-weight: 700; }
+
+      /* speech bubble */
+      #bubble {
+        position: absolute; left: 50%; bottom: 368px; transform: translateX(-50%) scale(.8);
+        background: #fffbeF; color: #4a1030; font-weight: 700;
+        font-size: clamp(15px, 4vw, 20px);
+        padding: 8px 16px; border-radius: 16px; z-index: 6; pointer-events: none;
+        opacity: 0; transition: opacity .15s, transform .15s; white-space: nowrap;
+        box-shadow: 0 4px 14px rgba(0,0,0,.4);
+      }
+      #bubble::after {
+        content: ""; position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%);
+        border: 10px solid transparent; border-top-color: #fffbeF; border-bottom: 0;
+      }
+      #bubble.show { opacity: 1; transform: translateX(-50%) scale(1); }
+
+      /* lanes */
+      #lanes {
+        position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%);
+        width: min(430px, 94vw); display: flex; z-index: 4;
+      }
+      .lane { flex: 1; position: relative; border-left: 1px solid rgba(255,255,255,.10); }
+      .lane:last-child { border-right: 1px solid rgba(255,255,255,.10); }
+      .lane.flash-red    { background: rgba(230,57,70,.20); }
+      .lane.flash-yellow { background: rgba(255,190,40,.20); }
+      .lane.flash-blue   { background: rgba(64,156,255,.20); }
+
+      #hitline {
+        position: absolute; left: 0; right: 0; height: 8px; z-index: 5;
+        background: linear-gradient(90deg, #e63946 0 33.3%, #ffbe28 33.3% 66.6%, #409cff 66.6% 100%);
+        border-radius: 4px; box-shadow: 0 0 16px rgba(255,255,255,.45);
+        pointer-events: none;
+      }
+      .target-ring {
+        position: absolute; width: 62px; height: 62px; border-radius: 50%;
+        transform: translate(-50%, -50%); z-index: 5; pointer-events: none; border: 4px solid;
+      }
+
+      .note {
+        position: absolute; width: 56px; height: 56px; border-radius: 50%;
+        transform: translate(-50%, -50%); z-index: 5; pointer-events: none;
+        display: flex; align-items: center; justify-content: center;
+        font-family: "Baloo Da 2", sans-serif; font-weight: 800; font-size: 17px; color: #fff;
+        text-shadow: 0 1px 3px rgba(0,0,0,.6);
+        border: 3px solid rgba(255,255,255,.85);
+        box-shadow: 0 4px 12px rgba(0,0,0,.45), inset 0 -8px 14px rgba(0,0,0,.25);
+      }
+      .note.lane0 { background: radial-gradient(circle at 35% 30%, #ff8a94, #d61f30); }
+      .note.lane1 { background: radial-gradient(circle at 35% 30%, #ffe066, #e79b00); color: #4d2f00; text-shadow: none; }
+      .note.lane2 { background: radial-gradient(circle at 35% 30%, #8ec9ff, #1668d8); }
+      .note.hit { animation: notePop .18s ease-out forwards; }
+      @keyframes notePop { to { transform: translate(-50%,-50%) scale(1.7); opacity: 0; } }
+      .note.missed { opacity: .35; filter: grayscale(.7); }
+
+      .judge {
+        position: absolute; transform: translate(-50%,-50%); z-index: 8; pointer-events: none;
+        font-family: "Baloo Da 2", sans-serif; font-weight: 800; font-size: clamp(20px, 5.5vw, 28px);
+        animation: judgeUp .65s ease-out forwards; text-shadow: 0 2px 6px rgba(0,0,0,.7); white-space: nowrap;
+      }
+      @keyframes judgeUp { 0% { opacity: 0; margin-top: 8px; } 18% { opacity: 1; } 100% { opacity: 0; margin-top: -34px; } }
+      .judge.perfect { color: #7CFC00; } .judge.good { color: #ffd23e; } .judge.miss { color: #ff5b6a; }
+
+      /* money rain */
+      .money {
+        position: absolute; top: -50px; z-index: 7; pointer-events: none;
+        background: #fdf6d8; color: #1d7a3a; border: 2px solid #57a773; border-radius: 4px;
+        font-weight: 800; font-family: "Baloo Da 2", sans-serif; padding: 2px 9px; font-size: 16px;
+        animation: moneyFall linear forwards; box-shadow: 0 3px 8px rgba(0,0,0,.35);
+      }
+      @keyframes moneyFall {
+        0% { transform: translateY(0) rotate(-14deg); opacity: 1; }
+        100% { transform: translateY(105vh) rotate(38deg); opacity: .85; }
+      }
+
+      /* ---------- drum pads (floating, no bar behind) ---------- */
+      #pads {
+        position: absolute; left: 50%; transform: translateX(-50%);
+        bottom: 40px; z-index: 10;
+        width: min(430px, 96vw); display: flex; gap: 10px; padding: 0 4px;
+      }
+      .pad {
+        flex: 1; height: 96px; border-radius: 20px; border: 3px solid rgba(255,255,255,.75);
+        color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+        font-weight: 700; box-shadow: 0 8px 20px rgba(0,0,0,.5), inset 0 -10px 18px rgba(0,0,0,.28);
+        transition: transform .06s ease; touch-action: manipulation; padding: 4px 2px;
+      }
+      .pad .pname { font-size: clamp(14px, 3.8vw, 18px); line-height: 1.15; }
+      .pad .psound { font-family: "Baloo Da 2", sans-serif; font-size: clamp(19px, 5vw, 25px); font-weight: 800; line-height: 1.1; }
+      .pad .pkey { font-size: 11px; opacity: .85; font-weight: 500; }
+      .pad.pad0 { background: linear-gradient(180deg, #f0564f, #b3122a); }
+      .pad.pad1 { background: linear-gradient(180deg, #ffc93e, #dd8f00); color: #402600; }
+      .pad.pad2 { background: linear-gradient(180deg, #57a8ff, #1256b8); }
+      .pad.pressed { transform: scale(.93); filter: brightness(1.35); }
+
+      /* ---------- news ticker ---------- */
+      #ticker {
+        position: relative; z-index: 20; height: 30px; overflow: hidden;
+        background: #0d2f66; border-top: 2px solid #ffd23e;
+        display: flex; align-items: center;
+      }
+      #tickerTag {
+        flex: 0 0 auto; background: #d61f30; color: #fff; font-weight: 800;
+        font-size: 13px; padding: 2px 10px; margin-left: 6px; border-radius: 4px; z-index: 2;
+      }
+      #tickerTrack { white-space: nowrap; will-change: transform; animation: tick 46s linear infinite; font-size: 14px; font-weight: 500; }
+      @keyframes tick { from { transform: translateX(60vw); } to { transform: translateX(-100%); } }
+
+      /* ---------- panels ---------- */
+      .overlay {
+        position: absolute; inset: 0; z-index: 40;
+        background: rgba(10,2,6,.66);
+        display: none; align-items: center; justify-content: center; padding: 16px;
+      }
+      .overlay.show { display: flex; }
+      .panel {
+        background: linear-gradient(180deg, #fff8ea, #ffe9c4);
+        color: #43122b; border-radius: 22px; border: 4px solid #e8a020;
+        max-width: 520px; width: 100%; max-height: 92dvh; overflow-y: auto;
+        padding: 26px 24px 24px; text-align: center;
+        box-shadow: 0 18px 50px rgba(0,0,0,.6);
+      }
+      .panel h1 { font-family: "Baloo Da 2", sans-serif; font-size: clamp(34px, 9vw, 48px); margin: 0 0 4px; color: #a31230; line-height: 1.1; }
+      .panel h2 { font-family: "Baloo Da 2", sans-serif; font-size: clamp(26px, 7vw, 36px); margin: 0 0 6px; color: #a31230; line-height: 1.15; }
+      .panel p { font-size: clamp(16px, 4.4vw, 19px); margin: 8px 0; line-height: 1.5; }
+      .panel .sub { color: #7a4a12; font-weight: 600; }
+      .howto { text-align: left; background: rgba(163,18,48,.07); border-radius: 14px; padding: 12px 16px; margin: 14px 0; font-size: clamp(15px,4.2vw,18px); line-height: 1.65; }
+      .howto b.l0 { color: #c21725; } .howto b.l1 { color: #b97a00; } .howto b.l2 { color: #1256b8; }
+      .big-btn {
+        display: block; width: 100%; margin-top: 14px;
+        background: linear-gradient(180deg, #e02040, #a31230); color: #fff;
+        border: 0; border-radius: 16px; padding: 16px 12px;
+        font-size: clamp(20px, 5.5vw, 24px); font-weight: 800;
+        box-shadow: 0 6px 0 #6d0a20, 0 10px 22px rgba(0,0,0,.3);
+      }
+      .big-btn:active { transform: translateY(3px); box-shadow: 0 3px 0 #6d0a20; }
+      .ghost-btn {
+        display: block; width: 100%; margin-top: 10px;
+        background: transparent; color: #7a2b12; border: 2px solid #c98a3a;
+        border-radius: 16px; padding: 13px 12px; font-size: clamp(17px, 4.8vw, 20px); font-weight: 700;
+      }
+      .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0 4px; }
+      .stat-box { background: rgba(163,18,48,.08); border-radius: 14px; padding: 10px 6px; }
+      .stat-box .v { font-family: "Baloo Da 2", sans-serif; font-weight: 800; font-size: clamp(24px, 6.5vw, 32px); color: #a31230; line-height: 1.1; }
+      .stat-box .k { font-size: 14px; font-weight: 600; color: #7a4a12; }
+      .trophy { font-size: 64px; line-height: 1; }
+      @media (prefers-reduced-motion: reduce) {
+        #tickerTrack { animation-duration: 90s; }
+        .bulb, .nod, #uncle .body { animation: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage">
+      <div class="lights" aria-hidden="true">
+        <svg viewBox="0 0 1000 54" preserveAspectRatio="none">
+          <path d="M0,2 Q250,46 500,10 T1000,4" stroke="rgba(255,220,150,.5)" fill="none" stroke-width="2"/>
+          <g fill="#ffd23e"><circle class="bulb" cx="70" cy="18" r="6"/><circle class="bulb" cx="190" cy="30" r="6" fill="#ff7b8a"/><circle class="bulb" cx="320" cy="34" r="6" fill="#7CFC00"/><circle class="bulb" cx="450" cy="24" r="6"/><circle class="bulb" cx="570" cy="18" r="6" fill="#8ec9ff"/><circle class="bulb" cx="700" cy="24" r="6" fill="#ff7b8a"/><circle class="bulb" cx="820" cy="26" r="6"/><circle class="bulb" cx="940" cy="16" r="6" fill="#7CFC00"/></g>
+        </svg>
+      </div>
+
+      <div id="topbar">
+        <div class="tb-item"><span class="lbl">স্কোর</span><span id="scoreVal">০</span></div>
+        <div class="tb-item"><span class="lbl">কম্বো</span><span id="comboVal">০</span></div>
+        <div class="tb-item"><span class="lbl">ঠিক</span><span id="accVal">—</span></div>
+        <div id="roundVal"><span id="roundNum">রাউন্ড ১</span><span class="rname" id="roundNameLbl"> · সন্ধ্যার আসর</span></div>
+        <div id="crowdWrap"><span class="lbl">দর্শকের উন্মাদনা</span><div id="crowdBar"><div id="crowdFill"></div></div></div>
+        <button class="icon-btn" id="muteBtn" aria-label="শব্দ বন্ধ/চালু">🔊</button>
+        <button class="icon-btn" id="pauseBtn" aria-label="বিরতি">⏸</button>
+      </div>
+
+      <div id="field">
+        <div id="harmoniumChar" class="side-char" aria-hidden="true">
+          <span class="zzz">Z z</span>
+          <svg class="nod" width="84" height="96" viewBox="0 0 84 96">
+            <circle cx="42" cy="20" r="13" fill="#f2c094"/><path d="M29,16 a13,10 0 0 1 26,0 l0,-4 a13,8 0 0 0 -26,0 z" fill="#3a2a20"/>
+            <rect x="22" y="34" width="40" height="34" rx="7" fill="#2e7d5b"/>
+            <rect x="10" y="62" width="64" height="24" rx="4" fill="#8a5a2b"/>
+            <rect x="14" y="66" width="56" height="7" fill="#f7e8c9"/><rect x="14" y="76" width="56" height="4" fill="#5b3a17"/>
+          </svg>
+          <span class="cap">ঘুমন্ত হারমোনিয়াম-দা</span>
+        </div>
+
+        <div id="fatherChar" class="side-char" aria-hidden="true">
+          <svg width="84" height="96" viewBox="0 0 84 96">
+            <circle cx="42" cy="19" r="13" fill="#eebd8d"/><path d="M30,14 a12,9 0 0 1 24,0 l0,-3 a12,7 0 0 0 -24,0 z" fill="#222"/>
+            <rect x="36" y="10" width="12" height="5" rx="2" fill="#f5f5f5"/>
+            <rect x="23" y="33" width="38" height="36" rx="7" fill="#5b4a8a"/>
+            <g class="count-hand"><rect x="52" y="40" width="24" height="12" rx="2" fill="#fdf6d8" stroke="#57a773" stroke-width="2"/><text x="64" y="50" font-size="9" text-anchor="middle" fill="#1d7a3a" font-weight="bold">৳</text></g>
+            <rect x="16" y="44" width="10" height="20" rx="4" fill="#5b4a8a"/>
+          </svg>
+          <span class="cap">কনের বাবা টাকা গুনছেন</span>
+        </div>
+
+        <div id="uncle" aria-hidden="true">
+          <svg class="body" width="104" height="112" viewBox="0 0 104 112">
+            <circle cx="52" cy="20" r="14" fill="#f2c094"/>
+            <path d="M38,15 a14,10 0 0 1 28,0 l0,-5 a14,8 0 0 0 -28,0 z" fill="#4a3520"/>
+            <path d="M34,34 q18,-8 36,0 l5,38 q-23,7 -46,0 z" fill="#e8871e"/>
+            <path d="M36,40 L12,22 q-5,8 2,12 L34,50 z" fill="#e8871e"/>
+            <path d="M68,40 L92,22 q5,8 -2,12 L70,50 z" fill="#e8871e"/>
+            <rect x="38" y="72" width="11" height="30" rx="4" fill="#31572c"/>
+            <rect x="55" y="72" width="11" height="30" rx="4" fill="#31572c"/>
+            <rect x="44" y="70" width="16" height="9" rx="2" fill="#fdf6d8" stroke="#57a773" stroke-width="1.6"/>
+          </svg>
+          <div><span class="cap" id="uncleCap">নাচুনে মামা অপেক্ষায়…</span></div>
+        </div>
+
+        <div id="bubble" role="status"></div>
+
+        <div id="lanes">
+          <div class="lane" data-lane="0"></div>
+          <div class="lane" data-lane="1"></div>
+          <div class="lane" data-lane="2"></div>
+          <div id="hitline"></div>
+          <div class="target-ring" data-ring="0" style="border-color:#ff5b6a;"></div>
+          <div class="target-ring" data-ring="1" style="border-color:#ffbe28;"></div>
+          <div class="target-ring" data-ring="2" style="border-color:#57a8ff;"></div>
+        </div>
+      </div>
+
+      <div id="pads">
+        <button class="pad pad0" data-pad="0" aria-label="বাম ঢোল ধিন">
+          <span class="pname">বাম ঢোল</span><span class="psound">ধিন</span><span class="pkey">A / ← চাপো</span>
+        </button>
+        <button class="pad pad1" data-pad="1" aria-label="ডান ঢোল তাক">
+          <span class="pname">ডান ঢোল</span><span class="psound">তাক</span><span class="pkey">S / ↓ চাপো</span>
+        </button>
+        <button class="pad pad2" data-pad="2" aria-label="করতাল ঝন">
+          <span class="pname">করতাল</span><span class="psound">ঝন</span><span class="pkey">D / → চাপো</span>
+        </button>
+      </div>
+
+      <div id="ticker">
+        <span id="tickerTag">খবর</span>
+        <div id="tickerTrack">বিয়েবাড়িতে ঢোলের তালে কোমর দুলিয়েছেন তিন মামা, এক চাচা ••• নাচুনে মামার নাচ দেখে বরপক্ষের দাবি: "আরও এক প্লেট বিরিয়ানি!" ••• কনের বাবা টাকা গুনতে গুনতে তিনবার ভুল করেছেন, বলছেন "আনন্দে ভুল হচ্ছে" ••• হারমোনিয়াম বাদক ঘুমিয়ে পড়ায় ব্যান্ড মাস্টার বললেন, "ও নিজের তালে আছে" ••• পাড়ার ছেলেরা ঘোষণা দিয়েছে: তাল মিস করলে পুরো পাড়া হাসবে ••• বরযাত্রীদের নাচে কমিউনিটি সেন্টারের ফ্লোর কেঁপে উঠেছে বলে অভিযোগ •••</div>
+      </div>
+
+      <!-- START -->
+      <div class="overlay show" id="startOverlay">
+        <div class="panel">
+          <div class="trophy">🥁</div>
+          <h1>ঢোলের তাল</h1>
+          <p class="sub">ঢাকার বিয়েবাড়ির ব্যান্ড পার্টিতে তুমিই ঢোল বাদক!</p>
+          <div class="howto">
+            নোট নিচে নেমে রঙিন লাইনে পৌঁছালেই মিলিয়ে চাপ দাও:<br/>
+            🔴 <b class="l0">বাম ঢোল — ধিন</b> (A / ←)<br/>
+            🟡 <b class="l1">ডান ঢোল — তাক</b> (S / ↓)<br/>
+            🔵 <b class="l2">করতাল — ঝন</b> (D / →)<br/>
+            পারফেক্ট হিটে দর্শকের উন্মাদনা বাড়বে — মিটার ভরলেই নাচুনে মামা নাচবে আর টাকা উড়বে! 💸
+          </div>
+          <p>৩ রাউন্ড, প্রতিবার গতি বাড়বে। পাস করতে লাগবে কমপক্ষে ৬০% নির্ভুলতা। সব রাউন্ড জিতলেই তুমি <b>ঢোলের রাজা</b>! 👑</p>
+          <button class="big-btn" id="startBtn">▶ খেলা শুরু করো</button>
+        </div>
+      </div>
+
+      <!-- ROUND INTRO -->
+      <div class="overlay" id="roundOverlay">
+        <div class="panel">
+          <h2 id="roundTitle">রাউন্ড ১</h2>
+          <p class="sub" id="roundName">সন্ধ্যার আসর</p>
+          <p id="roundDesc">অতিথিরা আসছে, হালকা তালে শুরু করো!</p>
+          <p id="roundTempo">গতি: ৯০ BPM</p>
+          <button class="big-btn" id="roundGoBtn">🥁 বাজানো শুরু করো</button>
+        </div>
+      </div>
+
+      <!-- RESULT -->
+      <div class="overlay" id="resultOverlay">
+        <div class="panel">
+          <h2 id="resultTitle">রাউন্ড শেষ!</h2>
+          <p id="resultMsg"></p>
+          <div class="stat-grid">
+            <div class="stat-box"><div class="v" id="resScore">০</div><div class="k">মোট স্কোর</div></div>
+            <div class="stat-box"><div class="v" id="resAcc">০%</div><div class="k">নির্ভুলতা</div></div>
+            <div class="stat-box"><div class="v" id="resPerfect">০</div><div class="k">পারফেক্ট</div></div>
+            <div class="stat-box"><div class="v" id="resGood">০</div><div class="k">ভালো</div></div>
+            <div class="stat-box"><div class="v" id="resMiss">০</div><div class="k">মিস</div></div>
+            <div class="stat-box"><div class="v" id="resCombo">০</div><div class="k">সেরা কম্বো</div></div>
+          </div>
+          <button class="big-btn" id="resultBtn">পরের রাউন্ড ▶</button>
+          <button class="ghost-btn" id="resultRetryBtn" style="display:none;">🔁 আবার চেষ্টা করো</button>
+        </div>
+      </div>
+
+      <!-- PAUSE -->
+      <div class="overlay" id="pauseOverlay">
+        <div class="panel">
+          <h2>⏸ বিরতি</h2>
+          <p>চা খেয়ে নাও — জ্যাম তো আর পালাচ্ছে না, বিয়ের আসরও না! ☕</p>
+          <button class="big-btn" id="resumeBtn">▶ আবার বাজাও</button>
+          <button class="ghost-btn" id="restartBtn">🔁 রাউন্ড আবার শুরু</button>
+          <button class="ghost-btn" id="quitBtn">🏠 প্রথম থেকে খেলো</button>
+        </div>
+      </div>
+
+      <!-- WIN -->
+      <div class="overlay" id="winOverlay">
+        <div class="panel">
+          <div class="trophy">👑</div>
+          <h2>ঢোলের রাজা!</h2>
+          <p>তিন রাউন্ডেই আসর মাতিয়ে দিলে! নাচুনে মামা এখনো নাচছে, কনের বাবা খুশিতে অতিরিক্ত ৳৫,০০০ বকশিশ দিয়েছেন! 🎉</p>
+          <div class="stat-grid">
+            <div class="stat-box"><div class="v" id="winScore">০</div><div class="k">মোট স্কোর</div></div>
+            <div class="stat-box"><div class="v" id="winAcc">০%</div><div class="k">সার্বিক নির্ভুলতা</div></div>
+          </div>
+          <button class="big-btn" id="winRestartBtn">🔁 আবার খেলো</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+    (function () {
+      "use strict";
+      var BN = ["০","১","২","৩","৪","৫","৬","৭","৮","৯"];
+      function bn(n) { return String(n).replace(/[0-9]/g, function (d) { return BN[+d]; }); }
+      function $(id) { return document.getElementById(id); }
+
+      var LANES = [
+        { flash: "flash-red" },
+        { flash: "flash-yellow" },
+        { flash: "flash-blue" }
+      ];
+      var ROUNDS = [
+        { name: "সন্ধ্যার আসর", bpm: 90,  dur: 46, approach: 1550, density: 0.72, desc: "অতিথিরা আসছে, হালকা তালে শুরু করো!" },
+        { name: "বরযাত্রী",     bpm: 115, dur: 50, approach: 1320, density: 0.85, desc: "বরযাত্রী এসে গেছে — নাচের তাল চড়াও!" },
+        { name: "বিদায়ের নাচ", bpm: 140, dur: 52, approach: 1120, density: 0.95, desc: "শেষ আসর! মামারা পুরোদমে নাচছে — তাল ধরে রাখো!" }
+      ];
+      var PERFECT_MS = 60, GOOD_MS = 120;
+
+      /* ---------------- Audio ---------------- */
+      var ctx = null, master = null, muted = false;
+      function ensureAudio() {
+        if (ctx) { if (ctx.state === "suspended" && state !== "paused") ctx.resume(); return; }
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        ctx = new AC();
+        master = ctx.createGain(); master.gain.value = 0.9; master.connect(ctx.destination);
+      }
+      function env(g, t, peak, dec) {
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(peak, t + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dec);
+      }
+      function noiseBuffer(dur) {
+        var len = Math.floor(ctx.sampleRate * dur), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+        for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        return buf;
+      }
+      function playLow(vol, when) {
+        if (!ctx || muted) return; var t = when || ctx.currentTime;
+        var o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = "sine"; o.frequency.setValueAtTime(150, t);
+        o.frequency.exponentialRampToValueAtTime(52, t + 0.16);
+        env(g, t, vol || 0.85, 0.30); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.34);
+        var o2 = ctx.createOscillator(), g2 = ctx.createGain();
+        o2.type = "triangle"; o2.frequency.setValueAtTime(300, t);
+        o2.frequency.exponentialRampToValueAtTime(120, t + 0.05);
+        env(g2, t, (vol || 0.85) * 0.25, 0.07); o2.connect(g2); g2.connect(master); o2.start(t); o2.stop(t + 0.09);
+      }
+      function playHigh(vol, when) {
+        if (!ctx || muted) return; var t = when || ctx.currentTime;
+        var src = ctx.createBufferSource(); src.buffer = noiseBuffer(0.09);
+        var f = ctx.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 1900; f.Q.value = 1.1;
+        var g = ctx.createGain(); env(g, t, vol || 0.6, 0.10);
+        src.connect(f); f.connect(g); g.connect(master); src.start(t); src.stop(t + 0.11);
+        var o = ctx.createOscillator(), g2 = ctx.createGain();
+        o.type = "square"; o.frequency.setValueAtTime(420, t);
+        o.frequency.exponentialRampToValueAtTime(210, t + 0.05);
+        env(g2, t, (vol || 0.6) * 0.20, 0.06); o.connect(g2); g2.connect(master); o.start(t); o.stop(t + 0.08);
+      }
+      function playCymbal(vol, when) {
+        if (!ctx || muted) return; var t = when || ctx.currentTime;
+        [5230, 7410, 9860].forEach(function (fr) {
+          var src = ctx.createBufferSource(); src.buffer = noiseBuffer(0.5);
+          var f = ctx.createBiquadFilter(); f.type = "highpass"; f.frequency.value = fr;
+          var g = ctx.createGain(); env(g, t, (vol || 0.32) * 0.5, 0.5);
+          src.connect(f); f.connect(g); g.connect(master); src.start(t); src.stop(t + 0.55);
+        });
+      }
+      function playPadSound(lane, vol) {
+        if (lane === 0) playLow(vol); else if (lane === 1) playHigh(vol); else playCymbal(vol);
+      }
+
+      /* funny miss sound: descending slide-whistle / sad-trombone "wah-wah" */
+      function playMissSound() {
+        if (!ctx || muted) return;
+        var t = ctx.currentTime;
+        var o = ctx.createOscillator(), g = ctx.createGain();
+        var f = ctx.createBiquadFilter();
+        o.type = "sawtooth";
+        f.type = "lowpass"; f.frequency.value = 1400; f.Q.value = 2;
+        /* two drooping slides: wah… wahhh */
+        o.frequency.setValueAtTime(640, t);
+        o.frequency.exponentialRampToValueAtTime(430, t + 0.20);
+        o.frequency.setValueAtTime(470, t + 0.26);
+        o.frequency.exponentialRampToValueAtTime(185, t + 0.72);
+        /* wobble for the wobbly trombone feel */
+        var lfo = ctx.createOscillator(), lfoG = ctx.createGain();
+        lfo.type = "sine"; lfo.frequency.setValueAtTime(9, t);
+        lfo.frequency.exponentialRampToValueAtTime(22, t + 0.72);
+        lfoG.gain.setValueAtTime(6, t);
+        lfoG.gain.exponentialRampToValueAtTime(26, t + 0.72);
+        lfo.connect(lfoG); lfoG.connect(o.frequency);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.34, t + 0.03);
+        g.gain.setValueAtTime(0.34, t + 0.55);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.78);
+        o.connect(f); f.connect(g); g.connect(master);
+        o.start(t); o.stop(t + 0.82);
+        lfo.start(t); lfo.stop(t + 0.82);
+        /* little rubbery "boing" tail */
+        var o2 = ctx.createOscillator(), g2 = ctx.createGain();
+        o2.type = "sine";
+        o2.frequency.setValueAtTime(210, t + 0.62);
+        o2.frequency.exponentialRampToValueAtTime(90, t + 0.86);
+        env(g2, t + 0.62, 0.22, 0.26);
+        o2.connect(g2); g2.connect(master);
+        o2.start(t + 0.62); o2.stop(t + 0.92);
+      }
+
+      /* funny Bengali spoken line on miss (device voice, if a Bengali one exists) */
+      var MISS_SPEECH = ["আরে ধুর! তাল মিস!", "ও মা গো! কী বাজালা?", "এইডা কী হলো?", "ধুর বাবা! আবার!", "হা হা হা! তাল গেলো!"];
+      var missSpeechIdx = Math.floor(Math.random() * MISS_SPEECH.length);
+      function speakMissLine() {
+        var line = MISS_SPEECH[missSpeechIdx % MISS_SPEECH.length];
+        missSpeechIdx++;
+        showBubble(line, 1400);
+        if (muted) return;
+        try {
+          if (!("speechSynthesis" in window)) return;
+          var voices = window.speechSynthesis.getVoices() || [];
+          var bnVoice = null;
+          for (var i = 0; i < voices.length; i++) {
+            var lang = (voices[i].lang || "").toLowerCase();
+            if (lang.indexOf("bn") === 0) { bnVoice = voices[i]; break; }
+          }
+          if (!bnVoice) return; /* no Bengali voice on this device: synth sound + bubble only */
+          window.speechSynthesis.cancel();
+          var u = new SpeechSynthesisUtterance(line);
+          u.voice = bnVoice; u.lang = bnVoice.lang || "bn-BD";
+          u.rate = 1.05; u.pitch = 1.25;
+          window.speechSynthesis.speak(u);
+        } catch (e) { /* speech is a bonus — never break the game */ }
+      }
+      if ("speechSynthesis" in window) {
+        try { window.speechSynthesis.getVoices(); } catch (e) {}
+      }
+
+      /* backing beat scheduler */
+      var beatTimer = null, nextBeatTime = 0, beatCount = 0;
+      function startBacking(bpm) {
+        stopBacking(); if (!ctx) return;
+        var spb = 60 / bpm; beatCount = 0; nextBeatTime = ctx.currentTime + 0.06;
+        beatTimer = setInterval(function () {
+          if (!ctx || muted || state !== "playing") { if (ctx && state === "playing" && !muted) nextBeatTime = Math.max(nextBeatTime, ctx.currentTime + 0.05); return; }
+          while (nextBeatTime < ctx.currentTime + 0.22) {
+            var b = beatCount % 4, t = nextBeatTime;
+            if (b === 0) { playLow(0.34, t); playCymbal(0.13, t); }
+            else playLow(0.20, t);
+            playHigh(0.15, t + spb / 2);
+            if (b === 2) playHigh(0.20, t);
+            nextBeatTime += spb; beatCount++;
+          }
+        }, 90);
+      }
+      function stopBacking() { if (beatTimer) { clearInterval(beatTimer); beatTimer = null; } }
+
+      /* ---------------- State ---------------- */
+      var state = "menu"; /* menu | intro | playing | paused | result | win */
+      var roundIdx = 0, score = 0, combo = 0, bestCombo = 0;
+      var nPerfect = 0, nGood = 0, nMiss = 0, totalJudgedAll = 0, weightedAll = 0;
+      var crowd = 0, mamaUntil = 0, mamaTimer = null;
+      var notes = [], rafId = null, startCtxTime = 0, roundEndTime = 0, lastBubbleAt = 0;
+
+      var field = $("field"), lanesEl = $("lanes"), hitline = $("hitline");
+      var laneEls = lanesEl.querySelectorAll(".lane");
+      var ringEls = lanesEl.querySelectorAll(".target-ring");
+      var scoreVal = $("scoreVal"), comboVal = $("comboVal"), accVal = $("accVal"),
+          roundVal = $("roundVal"), crowdFill = $("crowdFill"), bubble = $("bubble"),
+          uncle = $("uncle"), uncleCap = $("uncleCap");
+
+      var HIT_FROM_BOTTOM = 148; /* px above field bottom = centre of pads zone */
+      function layout() {
+        var fh = field.clientHeight;
+        hitline.style.top = (fh - HIT_FROM_BOTTOM - 4) + "px";
+        var lw = lanesEl.clientWidth / 3;
+        for (var i = 0; i < 3; i++) {
+          ringEls[i].style.left = (lw * i + lw / 2) + "px";
+          ringEls[i].style.top = (fh - HIT_FROM_BOTTOM) + "px";
+        }
+      }
+      window.addEventListener("resize", layout);
+
+      function accuracy() {
+        var judged = nPerfect + nGood + nMiss;
+        if (!judged) return 100;
+        return Math.round((nPerfect * 100 + nGood * 50) / judged);
+      }
+      function updateHUD() {
+        scoreVal.textContent = bn(score);
+        comboVal.textContent = bn(combo);
+        comboVal.className = combo >= 10 ? "hot" : "";
+        var judgedNow = nPerfect + nGood + nMiss;
+        accVal.textContent = judgedNow ? bn(accuracy()) + "%" : "—";
+        $("roundNum").textContent = "রাউন্ড " + bn(roundIdx + 1);
+        $("roundNameLbl").textContent = " · " + ROUNDS[roundIdx].name;
+        crowdFill.style.width = crowd + "%";
+        crowdFill.className = crowd >= 100 ? "full" : "";
+        crowdFill.id = "crowdFill";
+      }
+
+      var bubbleTimer = null;
+      function showBubble(text, hold) {
+        bubble.textContent = text; bubble.classList.add("show");
+        lastBubbleAt = performance.now();
+        if (bubbleTimer) clearTimeout(bubbleTimer);
+        bubbleTimer = setTimeout(function () { bubble.classList.remove("show"); }, hold || 1300);
+      }
+      var CHEERS = ["আরে বাজাও!", "কী তাল! 🔥", "আসর জমে গেছে!", "বরপক্ষ খুশি!", "আরও জোরে!"];
+      var MISS_LINES = ["তাল মিস! 😅", "ওই যে হাসছে সবাই!", "মামা থেমে গেলো!", "আরে ধীরে ধীরে!"];
+
+      function setCrowd(v) {
+        crowd = Math.max(0, Math.min(100, v));
+        if (crowd >= 100 && performance.now() > mamaUntil) startMamaMode();
+        updateHUD();
+      }
+      function startMamaMode() {
+        mamaUntil = performance.now() + 6000;
+        uncle.classList.add("wild"); uncleCap.textContent = "মামা নাচছে! টাকা ছুড়ো! 💸";
+        showBubble("মামা নাচছে! টাকা ছুড়ো! 💸", 1800);
+        var count = 0;
+        if (mamaTimer) clearInterval(mamaTimer);
+        mamaTimer = setInterval(function () {
+          spawnMoney(); count++;
+          crowd = Math.max(55, crowd - 4); updateHUD();
+          if (count > 16 || performance.now() > mamaUntil) {
+            clearInterval(mamaTimer); mamaTimer = null;
+            uncle.classList.remove("wild"); uncleCap.textContent = "নাচুনে মামা অপেক্ষায়…";
+          }
+        }, 260);
+      }
+      function spawnMoney() {
+        var m = document.createElement("div");
+        m.className = "money"; m.textContent = "৳" + bn(100 * (1 + Math.floor(Math.random() * 5)));
+        m.style.left = (5 + Math.random() * 85) + "%";
+        m.style.animationDuration = (1.4 + Math.random() * 1.2) + "s";
+        field.appendChild(m);
+        setTimeout(function () { m.remove(); }, 2800);
+      }
+
+      /* ---------------- Chart ---------------- */
+      function buildChart(r) {
+        var spb = 60 / r.bpm, list = [], t = 2.2;
+        var end = r.dur - 1.5, lastLane = -1, steps = 0;
+        while (t < end) {
+          steps++;
+          var sub = (roundIdx === 0) ? 1 : (steps % 2 === 0 ? 0.5 : 1);
+          if (Math.random() < r.density) {
+            var lane = Math.floor(Math.random() * 3);
+            if (lane === lastLane && Math.random() < 0.55) lane = (lane + 1 + Math.floor(Math.random() * 2)) % 3;
+            lastLane = lane;
+            list.push({ time: t, lane: lane, el: null, judged: false, spawned: false });
+            if (roundIdx === 2 && Math.random() < 0.16) {
+              var lane2 = (lane + 1 + Math.floor(Math.random() * 2)) % 3;
+              list.push({ time: t, lane: lane2, el: null, judged: false, spawned: false });
+            }
+          }
+          t += spb * sub * (roundIdx === 0 ? 1 : (Math.random() < 0.3 ? 1 : 1));
+          if (roundIdx > 0 && Math.random() < 0.28) t -= spb * 0.0; /* keep grid tight */
+        }
+        return list;
+      }
+
+      function spawnNote(n) {
+        var el = document.createElement("div");
+        el.className = "note lane" + n.lane;
+        el.textContent = n.lane === 0 ? "ধিন" : (n.lane === 1 ? "তাক" : "ঝন");
+        lanesEl.appendChild(el); n.el = el; n.spawned = true;
+      }
+
+      function judgePopup(lane, kind, text) {
+        var j = document.createElement("div");
+        j.className = "judge " + kind; j.textContent = text;
+        var lw = lanesEl.clientWidth / 3;
+        j.style.left = (lanesEl.offsetLeft + lw * lane + lw / 2) + "px";
+        j.style.top = (field.clientHeight - HIT_FROM_BOTTOM - 56) + "px";
+        field.appendChild(j);
+        setTimeout(function () { j.remove(); }, 680);
+      }
+
+      /* ---------------- Game loop ---------------- */
+      function loop() {
+        if (state !== "playing") return;
+        var now = ctx ? ctx.currentTime : performance.now() / 1000;
+        var elapsed = now - startCtxTime;
+        var r = ROUNDS[roundIdx];
+        var hitY = field.clientHeight - HIT_FROM_BOTTOM;
+        var lw = lanesEl.clientWidth / 3, lx = lanesEl.offsetLeft;
+        var allDone = elapsed > 1;
+
+        for (var i = 0; i < notes.length; i++) {
+          var n = notes[i];
+          var dt = n.time - elapsed; /* seconds until hit */
+          if (!n.spawned && dt < r.approach / 1000 + 0.05) spawnNote(n);
+          if (n.el) {
+            var p = 1 - dt / (r.approach / 1000);
+            n.el.style.left = (lw * n.lane + lw / 2) + "px";
+            n.el.style.top = (p * hitY) + "px";
+          }
+          if (!n.judged && dt < -(GOOD_MS / 1000)) {
+            n.judged = true; nMiss++; combo = 0; totalJudgedAll++;
+            setCrowd(crowd - 8);
+            if (n.el) { n.el.classList.add("missed"); (function (el) { setTimeout(function () { el.remove(); }, 120); })(n.el); n.el = null; }
+            judgePopup(n.lane, "miss", "মিস!");
+            playMissSound();
+            speakMissLine();
+            updateHUD();
+          }
+          if (!n.judged) allDone = false;
+        }
+        if (elapsed < roundEndTime) allDone = false;
+        if (allDone) { endRound(); return; }
+        rafId = requestAnimationFrame(loop);
+      }
+
+      function pressPad(lane) {
+        var pad = document.querySelector('.pad[data-pad="' + lane + '"]');
+        if (pad) { pad.classList.add("pressed"); setTimeout(function () { pad.classList.remove("pressed"); }, 110); }
+        playPadSound(lane, undefined);
+        var laneEl = laneEls[lane];
+        laneEl.classList.add(LANES[lane].flash);
+        setTimeout(function () { laneEl.classList.remove(LANES[lane].flash); }, 130);
+        if (state !== "playing" || !ctx) return;
+
+        var elapsed = ctx.currentTime - startCtxTime;
+        var best = null, bestAbs = 1e9;
+        for (var i = 0; i < notes.length; i++) {
+          var n = notes[i];
+          if (n.judged || n.lane !== lane) continue;
+          var d = Math.abs(n.time - elapsed) * 1000;
+          if (d < bestAbs) { bestAbs = d; best = n; }
+        }
+        if (!best || bestAbs > GOOD_MS) return; /* stray tap: sound only */
+        best.judged = true;
+        if (best.el) { best.el.classList.add("hit"); (function (el) { setTimeout(function () { el.remove(); }, 190); })(best.el); best.el = null; }
+        totalJudgedAll++;
+        if (bestAbs <= PERFECT_MS) {
+          nPerfect++; weightedAll += 100; combo++; score += 100;
+          judgePopup(lane, "perfect", "পারফেক্ট! +১০০");
+          setCrowd(crowd + 12);
+          if (combo > 0 && combo % 12 === 0) showBubble(CHEERS[Math.floor(Math.random() * CHEERS.length)], 1200);
+        } else {
+          nGood++; weightedAll += 50; combo++; score += 50;
+          judgePopup(lane, "good", "ভালো! +৫০");
+          setCrowd(crowd + 5);
+        }
+        if (combo > bestCombo) bestCombo = combo;
+        updateHUD();
+      }
+
+      /* ---------------- Round flow ---------------- */
+      function showOverlay(id) {
+        ["startOverlay","roundOverlay","resultOverlay","pauseOverlay","winOverlay"].forEach(function (o) {
+          $(o).classList.toggle("show", o === id);
+        });
+      }
+      function showRoundIntro() {
+        state = "intro";
+        var r = ROUNDS[roundIdx];
+        $("roundTitle").textContent = "রাউন্ড " + bn(roundIdx + 1);
+        $("roundName").textContent = r.name;
+        $("roundDesc").textContent = r.desc;
+        $("roundTempo").textContent = "গতি: " + bn(r.bpm) + " BPM · সময়: প্রায় " + bn(r.dur) + " সেকেন্ড";
+        showOverlay("roundOverlay");
+        updateHUD();
+      }
+      function startRound() {
+        ensureAudio(); if (!ctx) return;
+        if (ctx.state === "suspended") ctx.resume();
+        nPerfect = 0; nGood = 0; nMiss = 0; combo = 0; bestCombo = 0;
+        crowd = Math.max(crowd, 10);
+        notes = buildChart(ROUNDS[roundIdx]);
+        roundEndTime = ROUNDS[roundIdx].dur;
+        showOverlay(null);
+        state = "playing";
+        startCtxTime = ctx.currentTime + 0.15;
+        startBacking(ROUNDS[roundIdx].bpm);
+        layout(); updateHUD();
+        showBubble("আরে বাজাও! 🥁", 1200);
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(loop);
+      }
+      function endRound() {
+        state = "result"; stopBacking();
+        if (rafId) cancelAnimationFrame(rafId);
+        notes.forEach(function (n) { if (n.el) n.el.remove(); });
+        var acc = accuracy(), passed = acc >= 60;
+        $("resScore").textContent = bn(score);
+        $("resAcc").textContent = bn(acc) + "%";
+        $("resPerfect").textContent = bn(nPerfect);
+        $("resGood").textContent = bn(nGood);
+        $("resMiss").textContent = bn(nMiss);
+        $("resCombo").textContent = bn(bestCombo);
+        if (!passed) {
+          $("resultTitle").textContent = "দর্শক হাসছে! 😂";
+          $("resultMsg").textContent = "নির্ভুলতা " + bn(acc) + "% — পাস করতে লাগে ৬০%। হারমোনিয়াম-দা ঘুম থেকে উঠে হেসে ফেলেছেন! আবার চেষ্টা করো, তাল ঠিক হয়ে যাবে।";
+          $("resultBtn").style.display = "none";
+          $("resultRetryBtn").style.display = "block";
+        } else if (roundIdx === ROUNDS.length - 1) {
+          $("winScore").textContent = bn(score);
+          $("winAcc").textContent = bn(totalJudgedAll ? Math.round(weightedAll / totalJudgedAll) : 100) + "%";
+          showOverlay("winOverlay"); state = "win";
+          setCrowd(100);
+          return;
+        } else {
+          $("resultTitle").textContent = "আসর জমেছে! 🎉";
+          $("resultMsg").textContent = "নির্ভুলতা " + bn(acc) + "% — দারুণ! অতিথিরা খুশি, মামা আরও নাচতে চায়। পরের রাউন্ডে গতি বাড়বে!";
+          $("resultBtn").style.display = "block";
+          $("resultBtn").textContent = "পরের রাউন্ড ▶ রাউন্ড " + bn(roundIdx + 2);
+          $("resultRetryBtn").style.display = "none";
+        }
+        showOverlay("resultOverlay");
+      }
+      function resetAll() {
+        score = 0; combo = 0; bestCombo = 0; crowd = 0;
+        nPerfect = 0; nGood = 0; nMiss = 0; totalJudgedAll = 0; weightedAll = 0;
+        roundIdx = 0; stopBacking();
+        if (rafId) cancelAnimationFrame(rafId);
+        uncle.classList.remove("wild"); uncleCap.textContent = "নাচুনে মামা অপেক্ষায়…";
+        updateHUD();
+      }
+
+      /* ---------------- Controls ---------------- */
+      document.querySelectorAll(".pad").forEach(function (pad) {
+        var lane = +pad.getAttribute("data-pad");
+        pad.addEventListener("pointerdown", function (e) { e.preventDefault(); pressPad(lane); });
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.repeat) return;
+        var k = e.key.toLowerCase();
+        if (k === "a" || e.key === "ArrowLeft") pressPad(0);
+        else if (k === "s" || e.key === "ArrowDown") pressPad(1);
+        else if (k === "d" || e.key === "ArrowRight") pressPad(2);
+        else if (k === "p" || e.key === "Escape") { if (state === "playing") pauseGame(); else if (state === "paused") resumeGame(); }
+      });
+
+      function pauseGame() {
+        if (state !== "playing") return;
+        state = "paused"; stopBacking();
+        if (rafId) cancelAnimationFrame(rafId);
+        if (ctx) ctx.suspend();
+        showOverlay("pauseOverlay");
+      }
+      function resumeGame() {
+        if (state !== "paused") return;
+        showOverlay(null); state = "playing";
+        if (ctx) ctx.resume();
+        startBacking(ROUNDS[roundIdx].bpm);
+        rafId = requestAnimationFrame(loop);
+      }
+
+      $("pauseBtn").addEventListener("click", function () {
+        if (state === "playing") pauseGame();
+        else if (state === "paused") resumeGame();
+      });
+      $("muteBtn").addEventListener("click", function () {
+        muted = !muted;
+        this.textContent = muted ? "🔇" : "🔊";
+        if (master) master.gain.value = muted ? 0 : 0.9;
+      });
+      $("startBtn").addEventListener("click", function () { ensureAudio(); resetAll(); showRoundIntro(); });
+      $("roundGoBtn").addEventListener("click", startRound);
+      $("resultBtn").addEventListener("click", function () { roundIdx++; showRoundIntro(); });
+      $("resultRetryBtn").addEventListener("click", function () { showRoundIntro(); });
+      $("resumeBtn").addEventListener("click", resumeGame);
+      $("restartBtn").addEventListener("click", function () {
+        if (ctx && ctx.state === "suspended") ctx.resume();
+        startRound();
+      });
+      $("quitBtn").addEventListener("click", function () {
+        if (ctx && ctx.state === "suspended") ctx.resume();
+        resetAll(); state = "menu"; showOverlay("startOverlay");
+      });
+      $("winRestartBtn").addEventListener("click", function () { resetAll(); showRoundIntro(); });
+
+      /* ambient bubbles while playing */
+      setInterval(function () {
+        if (state === "playing" && performance.now() - lastBubbleAt > 5200 && Math.random() < 0.6) {
+          var lines = ["আরে বাজাও!", "বিরিয়ানি কখন আসবে?", "মামা রেডি!", "তালে তালে!", "কনের মা হাসছেন 😊"];
+          showBubble(lines[Math.floor(Math.random() * lines.length)], 1300);
+        }
+      }, 3000);
+
+      layout(); updateHUD();
+    })();
+    </script>
+  </body>
+</html>
